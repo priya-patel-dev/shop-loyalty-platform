@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f4f7f6;
+  --foreground: #10211d;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes cafeFloat3d {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotateX(1deg);
+  }
+  50% {
+    transform: translate3d(0, -7px, 10px) rotateX(-1.5deg);
+  }
+}
+
+@keyframes cafeSteam {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  45% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-26px) scale(1.25);
+  }
+}
+
+.animate-cafe-float {
+  animation: cafeFloat3d 4.8s ease-in-out infinite;
+}
+
+.animate-cafe-steam {
+  animation: cafeSteam 3.4s ease-out infinite;
+}

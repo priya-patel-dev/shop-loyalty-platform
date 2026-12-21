@@ -1,0 +1,9 @@
+# Ignore PDF/HTML reference drafts and local build/DB artifacts when deploying
+Shop loyalty points platform.pdf
+Shop points demo.html
+.next
+.vercel
+.data
+node_modules
+.env.local
+.env

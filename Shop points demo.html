@@ -1,0 +1,175 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Shop points demo</title>
+<meta name="claude:search" content="A working demo of a loyalty points system for five shops, with customer, cashier and admin dashboards. Customers show a QR code, cashiers add and redeem points, and the admin reads activity logs. Uses sample data saved in this browser only.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+/* layout: header with role tabs, then one column of panels that pair up on wide screens */
+:root{--bg:#f3f6f5;--card:#fff;--fg:#14231f;--mute:#566a64;--line:#d5dfdc;--accent:#0b6b58;--on:#fff;--good:#146c2e;--bad:#a32b1f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#17221f;--fg:#e6efec;--mute:#9db1ab;--line:#2b3b37;--accent:#4fc3a8;--on:#06211b;--good:#6fd08a;--bad:#ff9d8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#17221f;--fg:#e6efec;--mute:#9db1ab;--line:#2b3b37;--accent:#4fc3a8;--on:#06211b;--good:#6fd08a;--bad:#ff9d8f;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+main{max-width:960px;margin:auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}p{margin:0}.mute{color:var(--mute);font-size:13px}
+nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);flex:1 1 130px;min-width:0}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0;box-sizing:border-box}
+button{cursor:pointer}button.go,nav button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:600}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#qr{background:#fff;padding:12px;width:180px;border-radius:8px}#qr svg{display:block;width:100%;height:auto}
+#msg{padding:10px 14px;border-radius:8px;border:1px solid currentColor;background:var(--card);position:sticky;top:env(safe-area-inset-top,0px)}
+.ok{color:var(--good)}.no{color:var(--bad)}
+</style>
+<main>
+<header class="row" style="justify-content:space-between">
+  <div><h1>Shop points demo</h1><p class="mute">Sample data for 5 shops, saved only in this browser. No real messages are sent.</p></div>
+  <button id="reset">Reset demo</button>
+</header>
+<nav id="tabs" aria-label="Dashboard"></nav>
+<div id="msg" role="status" hidden></div>
+<div id="view"></div>
+</main>
+<script>
+const KEY='shop-points-demo-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const code=()=>'C-'+Math.random().toString(36).slice(2,8).toUpperCase();
+function seed(){
+  const s={shops:[['Chai Corner',10,50,'Free masala chai'],['Fresh Mart',20,100,'₹50 off'],['Style Salon',10,150,'Free hair wash'],['Book Nook',10,100,'₹100 off'],['Sweet House',15,80,'Free sweet box']]
+    .map((a,i)=>({id:i,name:a[0],per:a[1],cost:a[2],reward:a[3]})),
+    customers:[{id:'C-DEMO01',name:'Asha (sample)',mobile:'9000000001'},{id:'C-DEMO02',name:'Ravi (sample)',mobile:'9000000002'}],tx:[],log:[],otp:null};
+  [['C-DEMO01',0,'A101',500],['C-DEMO01',1,'F201',400],['C-DEMO01',2,'S301',1000],['C-DEMO02',0,'A102',220]].forEach(([c,shop,bill,amt])=>{
+    const t={n:s.tx.length+1,at:Date.now(),c,shop,bill,amt,pts:Math.floor(amt/s.shops[shop].per),type:'earn',by:'Cashier 1'};
+    s.tx.push(t); s.log.push({at:t.at,shop,who:t.by,ok:true,text:`Added ${t.pts} points to ${c}, bill ${bill}, ₹${amt}`});
+  });
+  return s;
+}
+let S; try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){} S=S||seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let role='Customer', me=S.customers[0].id, shop=0, cashier='Cashier 1', scanned=null, filter={shop:'',q:''};
+
+const bal=(c,sh)=>S.tx.filter(t=>t.c===c&&t.shop===sh).reduce((a,t)=>a+t.pts,0);
+const cust=id=>S.customers.find(c=>c.id===id);
+function note(ok,text,who,sh){S.log.push({at:Date.now(),shop:sh,who,ok,text});save();const m=$('msg');m.hidden=false;m.className=ok?'ok':'no';m.textContent=text}
+const time=a=>new Date(a).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const table=(head,rows)=>rows.length?`<div class="scroll"><table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`:'<p class="mute">Nothing to show yet.</p>';
+const opts=(list,sel)=>list.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(l)}</option>`).join('');
+
+const views={
+Customer(){
+  const hist=S.tx.filter(t=>t.c===me).reverse();
+  return `<div class="grid">
+  <section><h2>My QR code</h2>
+    <div class="row"><label>Signed in as<select id="me">${opts(S.customers.map(c=>[c.id,c.name]),me)}</select></label></div>
+    <div id="qr" style="margin:12px 0"></div><p>Code: <strong>${me}</strong></p>
+    ${S.otp&&S.otp.c===me?`<p style="margin-top:10px">Redemption OTP for ${esc(S.shops[S.otp.shop].name)}: <span class="big">${S.otp.otp}</span></p><p class="mute">In the real app this arrives by SMS.</p>`:''}
+  </section>
+  <section><h2>My points</h2>${table(['Shop','Points','Reward'],S.shops.map(s=>[esc(s.name),`<span class="big">${bal(me,s.id)}</span>`,`${esc(s.reward)}<br><span class="mute">${s.cost} points</span>`]))}</section>
+  </div>
+  <section style="margin-top:16px"><h2>My history</h2>${table(['Time','Shop','Bill','Amount','Points'],hist.map(t=>[time(t.at),esc(S.shops[t.shop].name),esc(t.bill),t.amt?'₹'+t.amt:'',(t.pts>0?'+':'')+t.pts]))}</section>
+  <section style="margin-top:16px"><h2>New customer sign-up</h2><form id="signup" class="row"><label>Name<input id="sname" required></label><label>Mobile number<input id="smob" inputmode="numeric" pattern="[0-9]{10}" title="10 digits" required></label><label style="flex-direction:row;align-items:center"><input type="checkbox" required>I agree to save my number</label><button class="go">Sign up</button></form></section>`;
+},
+Cashier(){
+  const s=S.shops[shop], c=scanned&&cust(scanned);
+  return `<section><h2>Counter login</h2><div class="row"><label>Shop<select id="shop">${opts(S.shops.map(x=>[x.id,x.name]),shop)}</select></label><label>Cashier<select id="cashier">${opts([['Cashier 1','Cashier 1'],['Cashier 2','Cashier 2']],cashier)}</select></label></div></section>
+  <div class="grid" style="margin-top:16px">
+  <section><h2>1. Scan customer</h2><form id="scan" class="row"><label>QR code or mobile number<input id="q" list="known" required placeholder="C-DEMO01"></label><datalist id="known">${S.customers.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</datalist><button class="go">Find</button></form>
+    <p class="mute" style="margin-top:8px">The demo has no camera. Type or pick a code instead of scanning.</p>
+    ${c?`<p style="margin-top:12px"><strong>${esc(c.name)}</strong></p><p class="big">${bal(c.id,shop)} points</p><p class="mute">at ${esc(s.name)}</p>`:''}</section>
+  <section><h2>2. Add points</h2>${c?`<form id="earn" class="row"><label>Bill number<input id="bill" required></label><label>Amount (₹)<input id="amt" type="number" min="1" max="100000" step="0.01" required></label><button class="go">Add points</button></form><p class="mute" style="margin-top:8px">1 point for every ₹${s.per}</p>`:'<p class="mute">Find a customer first.</p>'}</section>
+  <section><h2>3. Redeem reward</h2>${c?`<p>${esc(s.reward)} for ${s.cost} points</p><div class="row" style="margin-top:8px"><button id="send">Send OTP to customer</button></div><form id="redeem" class="row" style="margin-top:8px"><label>OTP from customer<input id="otp" inputmode="numeric" required></label><button class="go">Redeem</button></form>`:'<p class="mute">Find a customer first.</p>'}</section>
+  </div>
+  <section style="margin-top:16px"><h2>Recent at this counter</h2>${table(['Time','Customer','Bill','Amount','Points','By'],S.tx.filter(t=>t.shop===shop).slice(-8).reverse().map(t=>[time(t.at),t.c,esc(t.bill),t.amt?'₹'+t.amt:'',t.pts,t.by]))}</section>`;
+},
+Admin(){
+  const match=(sh,text)=>(filter.shop===''||String(sh)===filter.shop)&&text.toLowerCase().includes(filter.q.toLowerCase());
+  const name=i=>i==null?'All':esc(S.shops[i].name);
+  const tx=S.tx.filter(t=>match(t.shop,[t.c,t.bill,t.by,t.type].join(' '))).reverse();
+  const log=S.log.filter(l=>match(l.shop,l.who+' '+l.text)).reverse();
+  return `<section><h2>Overview</h2><div class="row" style="gap:28px">${[[S.customers.length,'customers'],[S.tx.filter(t=>t.type==='earn'&&!t.void).length,'bills'],[S.tx.filter(t=>t.pts>0&&!t.void&&t.type==='earn').reduce((a,t)=>a+t.pts,0),'points given'],[S.tx.filter(t=>t.type==='redeem').length,'rewards redeemed'],[S.log.filter(l=>!l.ok).length,'blocked attempts']].map(([n,l])=>`<div><div class="big">${n}</div><div class="mute">${l}</div></div>`).join('')}</div></section>
+  <section style="margin-top:16px"><h2>Shop rules</h2>${table(['Shop','₹ per point','Points for reward','Reward'],S.shops.map(s=>[esc(s.name),`<input data-rule="per" data-i="${s.id}" id="per${s.id}" type="number" min="1" value="${s.per}" style="width:80px">`,`<input data-rule="cost" data-i="${s.id}" id="cost${s.id}" type="number" min="1" value="${s.cost}" style="width:90px">`,esc(s.reward)]))}</section>
+  <section style="margin-top:16px"><h2>Filter records</h2><div class="row"><label>Shop<select id="fshop">${opts([['','All shops'],...S.shops.map(s=>[s.id,s.name])],filter.shop)}</select></label><label>Search<input id="fq" value="${esc(filter.q)}" placeholder="Code, bill or cashier"></label><button id="apply" class="go">Apply</button><button id="copy">Copy log as CSV</button></div><input id="csv" hidden readonly aria-label="CSV to copy"></section>
+  <section style="margin-top:16px"><h2>Transactions</h2>${table(['Time','Shop','Customer','Type','Bill','Amount','Points','By',''],tx.map(t=>[time(t.at),name(t.shop),t.c,t.type,esc(t.bill),t.amt?'₹'+t.amt:'',t.pts,t.by,t.type==='earn'?(t.void?'Cancelled':`<button data-void="${t.n}">Cancel bill</button>`):'']))}</section>
+  <section style="margin-top:16px"><h2>Activity log</h2>${table(['Time','Shop','User','Result','Details'],log.map(l=>[time(l.at),name(l.shop),esc(l.who),l.ok?'<span class="ok">Done</span>':'<span class="no">Blocked</span>',esc(l.text)]))}</section>`;
+}};
+
+function render(){
+  $('tabs').innerHTML=Object.keys(views).map(r=>`<button data-role="${r}" aria-pressed="${r===role}">${r}</button>`).join('');
+  $('view').innerHTML=views[role]();
+  const q=$('qr'); if(q){ if(window.qrcode){const c=qrcode(0,'M');c.addData(me);c.make();q.innerHTML=c.createSvgTag({cellSize:4,margin:0,scalable:true})}else q.hidden=true }
+}
+const add=t=>{S.tx.push({n:S.tx.length+1,at:Date.now(),...t})};
+
+document.addEventListener('submit',e=>{
+  e.preventDefault(); const f=e.target.id;
+  if(f==='signup'){
+    const mobile=$('smob').value, name=$('sname').value.trim();
+    if(!name) return;
+    if(S.customers.some(c=>c.mobile===mobile)) note(false,'This mobile number is already registered.','Customer',null);
+    else{me=code();S.customers.push({id:me,name,mobile});note(true,`Signed up ${me}.`,me,null)}
+  }
+  if(f==='scan'){
+    const v=$('q').value.trim(), c=S.customers.find(c=>c.id===v.toUpperCase()||c.mobile===v);
+    scanned=c?c.id:null;
+    if(c){note(true,`Found customer ${c.id}.`,cashier,shop)}else note(false,'No customer found for that code or number.',cashier,shop);
+  }
+  if(f==='earn'){
+    const bill=$('bill').value.trim().toUpperCase(), amt=+$('amt').value, pts=Math.floor(amt/S.shops[shop].per);
+    if(!bill) return;
+    if(S.tx.some(t=>t.shop===shop&&t.type==='earn'&&t.bill===bill)) note(false,`Bill ${bill} was already used at this shop. No points added.`,cashier,shop);
+    else if(pts<1) note(false,`₹${amt} is too small to earn a point.`,cashier,shop);
+    else{add({c:scanned,shop,bill,amt,pts,type:'earn',by:cashier});note(true,`Added ${pts} points to ${scanned}, bill ${bill}, ₹${amt}`,cashier,shop)}
+  }
+  if(f==='redeem'){
+    const s=S.shops[shop], o=S.otp;
+    if(!o||o.c!==scanned||o.shop!==shop||o.otp!==$('otp').value.trim()) note(false,'Wrong OTP. Ask the customer to check it, or send a new one.',cashier,shop);
+    else if(bal(scanned,shop)<s.cost) note(false,'Not enough points for this reward.',cashier,shop);
+    else{add({c:scanned,shop,bill:'',amt:0,pts:-s.cost,type:'redeem',by:cashier});S.otp=null;note(true,`Redeemed "${s.reward}" for ${scanned}. Give the reward now.`,cashier,shop)}
+  }
+  render();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.role){role=b.dataset.role;$('msg').hidden=true}
+  else if(b.id==='reset'){S=seed();save();me=S.customers[0].id;scanned=null;filter={shop:'',q:''};$('msg').hidden=true}
+  else if(b.id==='send'){
+    const s=S.shops[shop];
+    if(bal(scanned,shop)<s.cost) note(false,`Not enough points. ${s.cost} are needed.`,cashier,shop);
+    else{S.otp={c:scanned,shop,otp:String(Math.floor(1000+Math.random()*9000))};note(true,'OTP created. Open the Customer tab as this customer to see it.',cashier,shop)}
+  }
+  else if(b.dataset.void){
+    const t=S.tx.find(t=>t.n===+b.dataset.void);
+    if(bal(t.c,t.shop)<t.pts) note(false,`Cannot cancel bill ${t.bill}: its points were already redeemed.`,'Admin',t.shop);
+    else{t.void=true;add({c:t.c,shop:t.shop,bill:t.bill,amt:0,pts:-t.pts,type:'cancel',by:'Admin'});note(true,`Cancelled bill ${t.bill} and removed ${t.pts} points.`,'Admin',t.shop)}
+  }
+  else if(b.id==='apply'){filter={shop:$('fshop').value,q:$('fq').value}}
+  else if(b.id==='copy'){
+    const cell=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+    const csv=['time,shop,user,result,details',...S.log.map(l=>[time(l.at),l.shop==null?'':S.shops[l.shop].name,l.who,l.ok?'done':'blocked',l.text].map(cell).join(','))].join('\n');
+    const fail=()=>{const x=document.createElement('textarea');x.value=csv;x.rows=6;x.style.width='100%';$('csv').after(x);x.select()};
+    navigator.clipboard?navigator.clipboard.writeText(csv).then(()=>{$('msg').hidden=false;$('msg').className='ok';$('msg').textContent='Log copied.'},fail):fail();
+    return;
+  }
+  else return;
+  render();
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='me') me=t.value;
+  else if(t.id==='shop'){shop=+t.value;scanned=null;$('msg').hidden=true}
+  else if(t.id==='cashier') cashier=t.value;
+  else if(t.dataset.rule){
+    const s=S.shops[+t.dataset.i], v=Math.floor(+t.value);
+    if(v>=1){s[t.dataset.rule]=v;note(true,`${s.name}: ${t.dataset.rule==='per'?'₹ per point':'points for reward'} set to ${v}.`,'Admin',s.id)}
+  } else return;
+  render();
+});
+render();
+</script>
+
+</body></html>
