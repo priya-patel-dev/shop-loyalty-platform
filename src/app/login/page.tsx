@@ -2,16 +2,23 @@
 
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Coffee, Eye, EyeOff, KeyRound } from 'lucide-react';
+import { ArrowLeft, Coffee, Eye, EyeOff, KeyRound, Sparkles } from 'lucide-react';
 import { Toast, type ToastMessage } from '@/components/Toast';
 
 function looksLikeEmail(value: string): boolean {
-  const s = value.trim();
-  return s.includes('@') || /[a-zA-Z]/.test(s);
+  return value.trim().includes('@');
+}
+
+function normalizeMobile(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) {
+    return digits.slice(2);
+  }
+  return digits;
 }
 
 function isTenDigitMobile(value: string): boolean {
-  return /^[0-9]{10}$/.test(value.trim());
+  return /^[0-9]{10}$/.test(normalizeMobile(value));
 }
 
 function LoginContent() {
@@ -19,8 +26,9 @@ function LoginContent() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // Customer OTP flow (triggered automatically when user enters a 10-digit mobile number)
+  // OTP login / new sign-up flow (triggered for any 10-digit mobile number)
   const [otpStep, setOtpStep] = useState(false);
+  const [otpMobile, setOtpMobile] = useState('');
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [otp, setOtp] = useState('');
@@ -37,7 +45,7 @@ function LoginContent() {
     setToast(null);
     const trimmed = identifier.trim();
 
-    // Branch 1: Email / username + password -> auto-routes to owner or staff page
+    // Branch 1: Email + password -> auto-routes to the user's dashboard
     if (looksLikeEmail(trimmed)) {
       if (password.trim().length < 6) {
         setToast({ type: 'error', text: 'Enter your password (at least 6 characters).' });
@@ -74,11 +82,12 @@ function LoginContent() {
       return;
     }
 
-    // Branch 2: 10-digit mobile number -> send OTP
-    if (!isTenDigitMobile(trimmed)) {
+    // Branch 2: Mobile number -> send OTP for login or new sign-up
+    const cleanedMobile = normalizeMobile(trimmed);
+    if (!/^[0-9]{10}$/.test(cleanedMobile) || /[a-zA-Z]/.test(trimmed)) {
       setToast({
         type: 'error',
-        text: 'Enter a valid 10-digit mobile number or your registered email.',
+        text: 'Enter a valid 10-digit mobile number (digits only) for OTP, or an email address containing @.',
       });
       return;
     }
@@ -88,13 +97,14 @@ function LoginContent() {
       const res = await fetch('/api/auth/customer/send-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mobileNumber: trimmed }),
+        body: JSON.stringify({ mobileNumber: cleanedMobile }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setToast({ type: 'error', text: data.error || 'Could not send OTP.' });
         return;
       }
+      setOtpMobile(cleanedMobile);
       setOtpStep(true);
       setIsNewCustomer(Boolean(data.isNewCustomer));
       setDevOtp(data.devOtp || null);
@@ -120,7 +130,7 @@ function LoginContent() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          mobileNumber: identifier.trim(),
+          mobileNumber: otpMobile,
           otp: otp.trim(),
           name: isNewCustomer ? customerName.trim() : undefined,
           consentAccepted: isNewCustomer ? consent : undefined,
@@ -167,10 +177,11 @@ function LoginContent() {
               <Coffee className="h-6 w-6" />
             </div>
             <h1 className="mt-3 font-serif text-2xl font-bold text-stone-900">
-              Log In / Sign Up
+              Sign In / Sign Up
             </h1>
             <p className="mt-1 text-xs text-stone-500">
-              Enter your mobile number or registered email to continue.
+              Enter your 10-digit mobile number for instant OTP login or new sign-up — or your email
+              to sign in with a password.
             </p>
           </div>
 
@@ -193,9 +204,16 @@ function LoginContent() {
                     setIdentifier(e.target.value);
                     if (!looksLikeEmail(e.target.value)) setPassword('');
                   }}
-                  placeholder="9876543210 or email@cafe.com"
+                  placeholder="9876543210 or name@email.com"
                   className="mt-1.5 w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 focus:border-emerald-600 focus:outline-none"
                 />
+                {!showPasswordField && identifier.trim().length > 0 && !isTenDigitMobile(identifier) && (
+                  <p className="mt-1 text-[11px] text-amber-800">
+                    {/[a-zA-Z]/.test(identifier)
+                      ? 'Include @ for an email address, or enter digits only for a 10-digit mobile number.'
+                      : `${normalizeMobile(identifier).length}/10 digits entered`}
+                  </p>
+                )}
               </div>
 
               {showPasswordField && (
@@ -233,18 +251,14 @@ function LoginContent() {
                 className="inline-flex w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl bg-emerald-700 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800 disabled:opacity-60"
               >
                 {showPasswordField && <KeyRound className="h-4 w-4" />}
-                {loading
-                  ? 'Please wait…'
-                  : showPasswordField
-                    ? 'Sign In'
-                    : 'Continue'}
+                {loading ? 'Please wait…' : showPasswordField ? 'Sign In' : 'Send OTP'}
               </button>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="mt-5 space-y-4">
               <div className="flex items-center justify-between rounded-xl bg-stone-50 px-3.5 py-2.5 text-xs">
                 <span className="text-stone-600">
-                  Mobile: <strong className="text-stone-900">+91 {identifier.trim()}</strong>
+                  Mobile: <strong className="text-stone-900">+91 {otpMobile}</strong>
                 </span>
                 <button
                   type="button"
@@ -258,6 +272,13 @@ function LoginContent() {
                   Change
                 </button>
               </div>
+
+              {isNewCustomer && (
+                <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  New number! Enter your name and the OTP below to sign up.
+                </div>
+              )}
 
               {devOtp && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950">
@@ -318,8 +339,8 @@ function LoginContent() {
                 {loading
                   ? 'Verifying…'
                   : isNewCustomer
-                    ? 'Verify & Create Account'
-                    : 'Verify & Continue'}
+                    ? 'Verify OTP & Create Account'
+                    : 'Verify OTP & Sign In'}
               </button>
             </form>
           )}
