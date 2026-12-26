@@ -673,7 +673,7 @@ export default function PlatformAdminPage() {
               {editingShopId && (
                 <form
                   onSubmit={handleSaveEditShop}
-                  className="mt-4 grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 sm:grid-cols-4"
+                  className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 sm:grid-cols-4"
                 >
                   <div className="text-xs font-bold text-indigo-950 sm:col-span-4">
                     Edit Cafe Settings
@@ -728,7 +728,7 @@ export default function PlatformAdminPage() {
                 <Plus className="h-4 w-4 text-indigo-700" />
                 Onboard New Cafe / Shop
               </h2>
-              <form onSubmit={handleCreateShop} className="mt-4 grid gap-3 sm:grid-cols-3">
+              <form onSubmit={handleCreateShop} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <input
                   type="text"
                   required
@@ -825,7 +825,7 @@ export default function PlatformAdminPage() {
 
               <form
                 onSubmit={handleAdminCreateStaff}
-                className="mt-4 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-6"
+                className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-6"
               >
                 <select
                   value={staffShopId}
@@ -943,7 +943,7 @@ export default function PlatformAdminPage() {
               </h2>
               <form
                 onSubmit={handleAdminCreateReward}
-                className="mt-4 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5"
+                className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5"
               >
                 <select
                   value={rewardShopId}
@@ -990,7 +990,7 @@ export default function PlatformAdminPage() {
                 </button>
               </form>
 
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {shops
                   .filter((s) => !shopFilter || s.id === shopFilter)
                   .flatMap((s) => s.rewards.map((r) => ({ ...r, shopName: s.name })))
@@ -1028,7 +1028,7 @@ export default function PlatformAdminPage() {
               </h2>
               <form
                 onSubmit={handleAdminAddExpense}
-                className="mt-4 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5"
+                className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5"
               >
                 <select
                   value={expShopId}
@@ -1256,7 +1256,7 @@ export default function PlatformAdminPage() {
             </section>
 
             {/* Audit Log + Pre-Launch Checklist */}
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
                 <h2 className="text-base font-bold text-slate-900">
                   System Activity Log ({logs.length})

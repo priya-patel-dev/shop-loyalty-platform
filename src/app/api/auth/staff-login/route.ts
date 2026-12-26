@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: `This account is a ${ROLE_PORTAL_NAME[staff.role]} login. Please switch to the ${ROLE_PORTAL_NAME[staff.role]} tab to sign in.`,
+          suggestedRole: staff.role,
         },
         { status: 403 }
       );

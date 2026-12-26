@@ -105,6 +105,12 @@ export default async function HomePage() {
                 Cafe Owner
               </Link>
               <Link
+                href="/login?tab=owner&mode=onboard"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/60 bg-amber-500/20 px-4 py-2.5 text-xs font-bold text-amber-100 hover:bg-amber-500/30"
+              >
+                + Onboard New Cafe
+              </Link>
+              <Link
                 href="/login?tab=admin"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/20"
               >
@@ -114,7 +120,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {portals.map((r) => {
             const Icon = r.icon;
             return (
@@ -148,7 +154,7 @@ export default async function HomePage() {
           })}
         </section>
 
-        <section className="grid gap-6 lg:grid-cols-2">
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-base font-bold text-slate-900">
               Participating Cafes &amp; Shops ({shops.length})

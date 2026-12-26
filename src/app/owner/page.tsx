@@ -521,7 +521,7 @@ export default function ShopOwnerPage() {
         {/* TAB 1: EXPENSES & CAFE FINANCIALS */}
         {tab === 'financials' && (
           <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
               {/* Record New Cafe Expense */}
               <section className="min-w-0 rounded-2xl border border-amber-200/80 bg-white p-5 shadow-sm sm:p-6">
                 <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
@@ -914,13 +914,13 @@ export default function ShopOwnerPage() {
         {/* TAB 3: RULES, REWARDS & STAFF */}
         {tab === 'settings' && (
           <div className="space-y-6">
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
                   <Settings2 className="h-4 w-4 text-amber-700" />
                   Earning Rate &amp; Expiry Policy
                 </h2>
-                <form onSubmit={handleSaveRules} className="mt-4 grid gap-4 sm:grid-cols-2">
+                <form onSubmit={handleSaveRules} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
                       Rupees (₹) per 1 Point
@@ -994,7 +994,7 @@ export default function ShopOwnerPage() {
 
                 <form
                   onSubmit={handleAddCashier}
-                  className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3"
+                  className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-3"
                 >
                   <input
                     type="text"
@@ -1041,7 +1041,7 @@ export default function ShopOwnerPage() {
                 Reward Expense total.
               </p>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {rewards.map((r) => (
                   <div
                     key={r.id}
@@ -1078,7 +1078,7 @@ export default function ShopOwnerPage() {
 
               <form
                 onSubmit={handleAddReward}
-                className="mt-4 grid gap-2 border-t border-slate-100 pt-4 sm:grid-cols-5"
+                className="mt-4 grid grid-cols-1 gap-2 border-t border-slate-100 pt-4 sm:grid-cols-5"
               >
                 <input
                   type="text"

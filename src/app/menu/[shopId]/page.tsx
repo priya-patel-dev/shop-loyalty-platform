@@ -190,8 +190,8 @@ export default function PublicCafeMenu3DPage() {
   };
 
   return (
-    <div className={`min-h-screen bg-[#0e0906] px-3 py-5 text-amber-50 sm:px-6 sm:py-8 ${totalCount > 0 ? 'pb-28' : ''}`}>
-      <div className="mx-auto max-w-5xl space-y-6">
+    <div className={`min-h-screen w-full overflow-x-hidden bg-[#0e0906] px-3 py-5 text-amber-50 sm:px-6 sm:py-8 ${totalCount > 0 ? 'pb-28' : ''}`}>
+      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-6">
         {/* Top Bar (No login required!) */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <Link
@@ -280,11 +280,11 @@ export default function PublicCafeMenu3DPage() {
 
         {/* Quick-Order Menu List (Easy multi-item tapping for guests on phones) */}
         {menuItems.length > 0 && (
-          <section className="rounded-3xl border border-amber-400/20 bg-[#180f0a] p-5 sm:p-6">
+          <section className="min-w-0 overflow-hidden rounded-3xl border border-amber-400/20 bg-[#180f0a] p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="flex items-center gap-2 font-serif text-lg font-bold text-amber-100">
-                  <Utensils className="h-4 w-4 text-amber-400" />
+                  <Utensils className="h-4 w-4 shrink-0 text-amber-400" />
                   Quick Order List
                 </h2>
                 <p className="text-xs text-amber-200/65">
@@ -292,23 +292,23 @@ export default function PublicCafeMenu3DPage() {
                   <strong>Place Order</strong> to send your order to the counter.
                 </p>
               </div>
-              <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-200">
+              <span className="shrink-0 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-200">
                 1 pt / ₹{shop.rupeesPerPoint}
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {menuItems.map((item) => {
                 const qty = cart[item.id] || 0;
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center gap-3 rounded-2xl border border-amber-500/15 bg-black/30 p-3"
+                    className="flex min-w-0 max-w-full items-center gap-2.5 overflow-hidden rounded-2xl border border-amber-500/15 bg-black/30 p-2.5 sm:gap-3 sm:p-3"
                   >
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="h-16 w-16 shrink-0 rounded-xl border border-amber-300/35 object-cover"
+                      className="h-14 w-14 shrink-0 rounded-xl border border-amber-300/35 object-cover sm:h-16 sm:w-16"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold text-amber-50">{item.name}</div>
@@ -319,12 +319,12 @@ export default function PublicCafeMenu3DPage() {
                     </div>
 
                     {qty > 0 ? (
-                      <div className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-amber-300/50 bg-black/40 px-2 py-1">
+                      <div className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-300/50 bg-black/40 px-1.5 py-1 sm:gap-2 sm:px-2">
                         <button
                           type="button"
                           onClick={() => removeFromCart(item)}
                           aria-label={`Remove ${item.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
+                          className="flex h-7 w-7 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -335,7 +335,7 @@ export default function PublicCafeMenu3DPage() {
                           type="button"
                           onClick={() => addToCart(item)}
                           aria-label={`Add ${item.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-400 text-stone-950"
+                          className="flex h-7 w-7 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-amber-400 text-stone-950"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -344,7 +344,7 @@ export default function PublicCafeMenu3DPage() {
                       <button
                         type="button"
                         onClick={() => addToCart(item)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-stone-950 hover:bg-amber-300"
+                        className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-xl bg-amber-400 px-2.5 py-2 text-xs font-extrabold text-stone-950 hover:bg-amber-300 sm:px-3"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Add

@@ -155,7 +155,7 @@ export default function CustomerDashboardPage() {
             <p className="mt-1 text-xs text-amber-900/80">
               Share this OTP with the cashier ONLY if you want to redeem the reward below.
             </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {activeOtps.map((o) => (
                 <div
                   key={o.id}
@@ -176,7 +176,7 @@ export default function CustomerDashboardPage() {
 
         {/* TAB 1: MY QR & CAFES (Click a cafe to reveal its free items / rewards) */}
         {tab === 'wallet' && customer && (
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Personal QR Code Card */}
             <section className="flex flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
               <div className="space-y-1">
@@ -212,7 +212,7 @@ export default function CustomerDashboardPage() {
                 </p>
               </div>
 
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {wallets.map((w) => {
                   const isOpen = selectedShopId === w.shop.id;
                   const unlockedCount = w.rewards.filter(
@@ -322,7 +322,7 @@ export default function CustomerDashboardPage() {
                               No rewards listed for this cafe yet.
                             </p>
                           ) : (
-                            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+                            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                               {w.rewards.map((r) => {
                                 const unlocked = w.pointsBalance >= r.pointsCost;
                                 const pct = Math.min(

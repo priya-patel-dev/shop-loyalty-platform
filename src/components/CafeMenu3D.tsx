@@ -214,6 +214,8 @@ export function CafeMenu3D({
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    // Skip interactive tilt on touch devices so taps on buttons always register cleanly.
+    if (e.pointerType !== 'mouse') return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
@@ -349,9 +351,7 @@ export function CafeMenu3D({
       {viewMode === 'carousel' && currentDish && (
         <div className="relative z-10 mt-6">
           <div
-            className={`relative mx-auto flex max-w-4xl items-center justify-center select-none ${
-              orderingEnabled ? 'h-[470px] sm:h-[505px]' : 'h-[430px] sm:h-[460px]'
-            }`}
+            className="relative mx-auto flex min-h-[420px] w-full max-w-4xl items-center justify-center py-6 sm:min-h-[505px]"
             style={{ perspective: '1400px' }}
           >
             {filtered.map((item, idx) => {
@@ -368,7 +368,7 @@ export function CafeMenu3D({
               const ptsEarned = Math.max(1, Math.floor(item.priceRupees / rupeesPerPoint));
 
               const tx = offset * 215;
-              const tz = isCenter ? 60 : -Math.abs(offset) * 115;
+              const tz = isCenter ? 0 : -Math.abs(offset) * 115;
               const ry = isCenter ? tilt.ry : offset * -34;
               const rx = isCenter ? tilt.rx : 2;
               const scale = isCenter ? 1 : Math.abs(offset) === 1 ? 0.82 : 0.66;
@@ -386,17 +386,22 @@ export function CafeMenu3D({
                   onPointerMove={isCenter ? handlePointerMove : undefined}
                   onPointerLeave={isCenter ? resetTilt : undefined}
                   style={{
-                    transform: `translate3d(${tx}px, 0px, ${tz}px) rotateY(${ry}deg) rotateX(${rx}deg) scale(${scale})`,
-                    transformStyle: 'preserve-3d',
+                    transform: isCenter
+                      ? tilt.rx !== 0 || tilt.ry !== 0
+                        ? `rotateY(${ry}deg) rotateX(${rx}deg)`
+                        : undefined
+                      : `translate3d(${tx}px, 0px, ${tz}px) rotateY(${ry}deg) rotateX(${rx}deg) scale(${scale})`,
                     zIndex: 30 - Math.abs(offset) * 10,
                     opacity,
                     transition: isCenter && (tilt.rx !== 0 || tilt.ry !== 0)
                       ? 'transform 90ms ease-out, opacity 400ms ease'
                       : 'transform 650ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease',
                   }}
-                  className={`absolute w-[285px] rounded-3xl border p-5 shadow-2xl sm:w-[330px] ${
-                    t.cardBg
-                  } ${t.cardBorder} ${isCenter ? 'cursor-grab active:cursor-grabbing' : 'hidden cursor-pointer sm:block'}`}
+                  className={`rounded-3xl border p-4 shadow-2xl sm:p-5 ${t.cardBg} ${t.cardBorder} ${
+                    isCenter
+                      ? 'relative mx-auto w-full max-w-[300px] sm:max-w-[330px]'
+                      : 'absolute hidden w-[330px] cursor-pointer sm:block'
+                  }`}
                 >
                   {/* Specular 3D Light Sheen */}
                   {isCenter && (
@@ -410,14 +415,11 @@ export function CafeMenu3D({
                   )}
 
                   {/* Top Row: Category + Dietary + Signature Badge */}
-                  <div
-                    style={{ transform: 'translateZ(26px)' }}
-                    className="flex items-center justify-between gap-2"
-                  >
+                  <div className="relative z-10 flex items-center justify-between gap-2">
                     <span className={`truncate text-[11px] font-bold uppercase tracking-wider ${t.pageSubtle}`}>
                       {item.category}
                     </span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       {item.badge && (
                         <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${t.accentPill}`}>
                           {item.badge}
@@ -429,8 +431,7 @@ export function CafeMenu3D({
 
                   {/* Floating 3D Food Plate Image */}
                   <div
-                    style={{ transform: 'translateZ(52px)' }}
-                    className={`relative mx-auto my-4 h-48 w-48 sm:h-52 sm:w-52 ${
+                    className={`relative z-10 mx-auto my-4 h-44 w-44 sm:h-52 sm:w-52 ${
                       isCenter && autoPlay ? 'animate-cafe-float' : ''
                     }`}
                   >
@@ -448,7 +449,7 @@ export function CafeMenu3D({
                     {/* Deep Plate Contact Shadow */}
                     <div
                       aria-hidden
-                      className="absolute -bottom-3 left-1/2 h-6 w-40 -translate-x-1/2 rounded-full bg-black/55 blur-md"
+                      className="pointer-events-none absolute -bottom-3 left-1/2 h-6 w-40 -translate-x-1/2 rounded-full bg-black/55 blur-md"
                     />
 
                     {/* Circular Artisanal Dish Frame */}
@@ -467,15 +468,14 @@ export function CafeMenu3D({
 
                     {/* Floating 3D Price Medallion */}
                     <div
-                      style={{ transform: 'translateZ(18px)' }}
-                      className={`tabular-nums absolute -bottom-1 -right-2 rounded-2xl px-3.5 py-1.5 text-base font-black shadow-xl ring-2 ring-white/25 ${t.accentPill}`}
+                      className={`tabular-nums pointer-events-none absolute -bottom-1 -right-2 rounded-2xl px-3.5 py-1.5 text-base font-black shadow-xl ring-2 ring-white/25 ${t.accentPill}`}
                     >
                       ₹{item.priceRupees}
                     </div>
                   </div>
 
                   {/* Dish Title, Tasting Notes & Loyalty Points */}
-                  <div style={{ transform: 'translateZ(32px)' }} className="mt-3 text-center">
+                  <div className="relative z-20 mt-3 text-center">
                     <h3 className={`font-serif text-xl font-bold leading-snug ${t.pageText}`}>
                       {item.name}
                     </h3>
@@ -488,8 +488,9 @@ export function CafeMenu3D({
 
                     {orderingEnabled && isCenter && (
                       <div
-                        className="mt-3.5 flex items-center justify-center"
+                        className="relative z-30 mt-3.5 flex items-center justify-center"
                         onClick={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => e.stopPropagation()}
                       >
                         {(cart?.[item.id] || 0) > 0 ? (
                           <div className="inline-flex items-center gap-3 rounded-xl border border-amber-300/60 bg-black/35 px-2.5 py-1.5 shadow-lg">
@@ -497,7 +498,7 @@ export function CafeMenu3D({
                               type="button"
                               onClick={() => onRemoveFromCart?.(item)}
                               aria-label={`Remove one ${item.name}`}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
+                              className="flex h-8 w-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg bg-white/15 text-white hover:bg-white/25"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -508,7 +509,7 @@ export function CafeMenu3D({
                               type="button"
                               onClick={() => onAddToCart?.(item)}
                               aria-label={`Add one more ${item.name}`}
-                              className={`flex h-7 w-7 items-center justify-center rounded-lg ${t.accentPill}`}
+                              className={`flex h-8 w-8 cursor-pointer touch-manipulation items-center justify-center rounded-lg ${t.accentPill}`}
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -520,7 +521,7 @@ export function CafeMenu3D({
                               setAutoPlay(false);
                               onAddToCart?.(item);
                             }}
-                            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold shadow-lg transition hover:scale-105 ${t.accentPill}`}
+                            className={`inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-extrabold shadow-lg transition hover:scale-105 ${t.accentPill}`}
                           >
                             <ShoppingBag className="h-3.5 w-3.5" />
                             Add to Order
@@ -535,7 +536,7 @@ export function CafeMenu3D({
           </div>
 
           {/* Stage Navigation Arrows & Dish Thumbnail Strip */}
-          <div className="mt-2 flex items-center justify-center gap-3">
+          <div className="relative z-40 mt-3 flex items-center justify-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => {
@@ -543,12 +544,12 @@ export function CafeMenu3D({
                 setActiveIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
               }}
               aria-label="Previous dish"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+              className="flex h-10 w-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
 
-            <div className="flex max-w-[230px] items-center gap-1.5 overflow-x-auto px-2 py-1 sm:max-w-md">
+            <div className="flex min-w-0 max-w-[210px] items-center gap-1.5 overflow-x-auto px-2 py-1 sm:max-w-md">
               {filtered.map((item, idx) => (
                 <button
                   key={item.id}
@@ -558,7 +559,7 @@ export function CafeMenu3D({
                     setActiveIndex(idx);
                   }}
                   title={item.name}
-                  className={`relative h-10 w-10 shrink-0 overflow-hidden rounded-full border-2 transition ${
+                  className={`relative h-10 w-10 shrink-0 cursor-pointer touch-manipulation overflow-hidden rounded-full border-2 transition ${
                     idx === safeActive
                       ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50'
                       : 'border-white/20 opacity-55 hover:opacity-90'
@@ -581,7 +582,7 @@ export function CafeMenu3D({
                 setActiveIndex((prev) => (prev + 1) % filtered.length);
               }}
               aria-label="Next dish"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+              className="flex h-10 w-10 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur hover:bg-white/20"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
@@ -593,7 +594,7 @@ export function CafeMenu3D({
       {/* VIEW 2: 3D PAGE-TURNING FLIPBOOK CAFE MENU                            */}
       {/* ===================================================================== */}
       {viewMode === 'flipbook' && (
-        <div className="relative z-10 mt-6">
+        <div className="relative z-10 mt-6 overflow-hidden pr-2 pb-1">
           <div
             className="mx-auto max-w-3xl"
             style={{ perspective: '2000px' }}

@@ -290,7 +290,7 @@ export default function StaffCashierPage() {
 
         <Toast message={toast} onClose={() => setToast(null)} />
 
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Step 1: Auto-Open Customer on QR Scan or Mobile */}
           <section className="min-w-0 space-y-4 rounded-2xl border border-sky-200/70 bg-white p-5 shadow-sm">
             <div>

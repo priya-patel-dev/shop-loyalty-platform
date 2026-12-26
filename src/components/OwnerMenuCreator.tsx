@@ -372,7 +372,7 @@ export function OwnerMenuCreator({
   return (
     <div className="space-y-6">
       {/* 1. QUICK MAGIC GENERATOR + ALWAYS-VISIBLE PRINTABLE TABLE MENU QR */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <section className="min-w-0 rounded-2xl border border-amber-300/80 bg-gradient-to-br from-white via-amber-50/40 to-stone-50 p-5 shadow-sm sm:p-6 lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -583,7 +583,7 @@ export function OwnerMenuCreator({
           </button>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {menuItems.map((item) => {
             const draftPrice = editingPrice[item.id];
             const isPickingPhoto = photoPickerItemId === item.id;

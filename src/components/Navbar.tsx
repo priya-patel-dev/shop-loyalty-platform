@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   BriefcaseBusiness,
   LogOut,
@@ -56,8 +55,6 @@ const ROLE_THEME: Record<
 };
 
 export function Navbar({ user, driver }: NavbarProps) {
-  const router = useRouter();
-
   async function handleLogout() {
     await fetch('/api/auth/logout', {
       method: 'POST',
@@ -72,8 +69,7 @@ export function Navbar({ user, driver }: NavbarProps) {
           : user?.role === 'platform_admin'
             ? 'admin'
             : 'customer';
-    router.push(`/login?tab=${tabParam}`);
-    router.refresh();
+    window.location.assign(`/login?tab=${tabParam}`);
   }
 
   const meta = user ? ROLE_THEME[user.role] : null;

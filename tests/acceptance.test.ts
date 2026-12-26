@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SqliteLoyaltyStore } from '@/lib/db/sqlite-store';
 import { DomainError } from '@/lib/db';
-import { generateQrCodeId, hashOtp } from '@/lib/auth/password';
+import { generateQrCodeId, hashOtp, hashPassword } from '@/lib/auth/password';
 import { escapeCsvCell } from '@/lib/csv';
 import { getRecentWeekOptions } from '@/lib/date-weeks';
 import { matchFoodAesthetic, parseQuickMenuInput } from '@/lib/menu-catalog';
@@ -538,5 +538,48 @@ describe('Shop Loyalty Points Platform — PDF Acceptance Tests', () => {
 
     const listed = await store.listMenuOrders('shop-chai');
     expect(listed.some((o) => o.id === order.id && o.status === 'ready')).toBe(true);
+  });
+
+  it('12. New cafe owner self-onboarding creates isolated shop, reward, and owner login', async () => {
+    const result = await store.createShop({
+      name: 'Velvet Roast Cafe',
+      rupeesPerPoint: 15,
+      pointsExpiryDays: 90,
+      defaultRewardTitle: 'Free Cappuccino',
+      defaultRewardPointsCost: 40,
+      defaultRewardCostRupees: 35,
+      owner: {
+        name: 'Meera Kapoor',
+        email: 'meera@velvetroast.in',
+        passwordHash: hashPassword('secret123'),
+      },
+    });
+
+    expect(result.shop.name).toBe('Velvet Roast Cafe');
+    expect(result.shop.rupeesPerPoint).toBe(15);
+    expect(result.reward.title).toBe('Free Cappuccino');
+    expect(result.owner?.role).toBe('shop_owner');
+    expect(result.owner?.shopId).toBe(result.shop.id);
+
+    const lookedUp = await store.getStaffByEmail('meera@velvetroast.in');
+    expect(lookedUp).not.toBeNull();
+    expect(lookedUp?.shopId).toBe(result.shop.id);
+    expect(lookedUp?.role).toBe('shop_owner');
+
+    // Duplicate email is rejected cleanly
+    await expect(
+      store.createShop({
+        name: 'Duplicate Email Cafe',
+        rupeesPerPoint: 10,
+        pointsExpiryDays: 180,
+        defaultRewardTitle: 'Free Tea',
+        defaultRewardPointsCost: 30,
+        owner: {
+          name: 'Other Person',
+          email: 'meera@velvetroast.in',
+          passwordHash: hashPassword('secret456'),
+        },
+      })
+    ).rejects.toMatchObject({ code: 'DUPLICATE_EMAIL' });
   });
 });

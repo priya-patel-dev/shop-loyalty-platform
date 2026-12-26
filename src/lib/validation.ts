@@ -24,9 +24,21 @@ export const customerVerifyOtpSchema = z.object({
 });
 
 export const staffLoginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.'),
-  password: z.string().min(6, 'Password must be at least 6 characters.'),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  password: z.string().trim().min(6, 'Password must be at least 6 characters.'),
   expectedRole: z.enum(['cashier', 'shop_owner', 'platform_admin']).optional(),
+});
+
+export const ownerOnboardSchema = z.object({
+  cafeName: z.string().trim().min(2, 'Cafe name must be at least 2 characters.').max(80),
+  ownerName: z.string().trim().min(2, 'Owner name must be at least 2 characters.').max(80),
+  ownerEmail: z.string().trim().toLowerCase().email('Enter a valid owner email address.'),
+  ownerPassword: z.string().trim().min(6, 'Password must be at least 6 characters.').max(128),
+  rupeesPerPoint: z.coerce.number().int().min(1, 'Earning rate must be at least ₹1 per point.').max(10000).default(10),
+  pointsExpiryDays: z.union([z.coerce.number().int().min(1).max(3650), z.null()]).default(180),
+  defaultRewardTitle: z.string().trim().min(2, 'Reward title is required.').max(100).default('Free Signature Drink'),
+  defaultRewardPointsCost: z.coerce.number().int().min(1, 'Points cost must be at least 1.').max(1000000).default(50),
+  defaultRewardCostRupees: z.coerce.number().min(0, 'Cafe cost cannot be negative.').max(100000).default(40),
 });
 
 export const earnPointsSchema = z.object({
