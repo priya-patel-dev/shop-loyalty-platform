@@ -120,7 +120,7 @@ export default function PlatformAdminPage() {
       const meRes = await fetch('/api/auth/me?role=platform_admin');
       const meData = await meRes.json();
       if (!meData.user || meData.user.role !== 'platform_admin') {
-        router.replace('/login?tab=admin');
+        router.replace('/admin/login');
         return;
       }
 
@@ -419,6 +419,14 @@ export default function PlatformAdminPage() {
     a.download = 'platform-all-cafes-audit.csv';
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  if (!user || user.role !== 'platform_admin') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-xs font-semibold text-indigo-200">
+        Checking administrator access…
+      </div>
+    );
   }
 
   return (

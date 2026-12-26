@@ -61,15 +61,13 @@ export function Navbar({ user, driver }: NavbarProps) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: user?.role }),
     });
-    const tabParam =
-      user?.role === 'cashier'
-        ? 'staff'
-        : user?.role === 'shop_owner'
-          ? 'owner'
-          : user?.role === 'platform_admin'
-            ? 'admin'
-            : 'customer';
-    window.location.assign(`/login?tab=${tabParam}`);
+    const dest =
+      user?.role === 'platform_admin'
+        ? '/admin/login'
+        : user?.role === 'cashier' || user?.role === 'shop_owner'
+          ? '/login?tab=partner'
+          : '/login?tab=customer';
+    window.location.assign(dest);
   }
 
   const meta = user ? ROLE_THEME[user.role] : null;
@@ -107,7 +105,7 @@ export function Navbar({ user, driver }: NavbarProps) {
         </Link>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          {driver && (
+          {driver && user?.role === 'platform_admin' && (
             <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 md:inline-block">
               DB: {driver === 'supabase' ? 'Supabase' : 'Local SQLite'}
             </span>

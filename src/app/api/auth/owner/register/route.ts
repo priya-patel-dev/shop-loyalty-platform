@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hashPassword } from '@/lib/auth/password';
-import { attachSessionCookie } from '@/lib/auth/session';
+import { requireRole } from '@/lib/auth/session';
 import { DomainError, getStore } from '@/lib/db';
 import { ownerOnboardSchema } from '@/lib/validation';
 
+// Only Platform Admin can onboard new cafes and owner accounts.
 export async function POST(req: NextRequest) {
+  const auth = await requireRole(['platform_admin']);
+  if ('error' in auth) return auth.error;
+
   const store = getStore();
   try {
     const body = await req.json();
@@ -40,27 +44,17 @@ export async function POST(req: NextRequest) {
 
     await store.recordLog({
       shopId: result.shop.id,
-      actorName: result.owner.name,
-      actorRole: 'shop_owner',
-      action: 'owner_self_onboard',
+      actorName: auth.user.name,
+      actorRole: auth.user.role,
+      action: 'admin_create_owner',
       success: true,
-      details: `New cafe owner onboarded "${result.shop.name}" (${result.owner.email})`,
+      details: `Admin onboarded cafe "${result.shop.name}" with owner (${result.owner.email})`,
     });
 
-    const sessionUser = {
-      id: result.owner.id,
-      role: result.owner.role,
-      name: result.owner.name,
-      shopId: result.shop.id,
-      shopName: result.shop.name,
-      email: result.owner.email,
-    };
-
-    const res = NextResponse.json(
-      { user: sessionUser, shop: result.shop, reward: result.reward },
+    return NextResponse.json(
+      { shop: result.shop, reward: result.reward, owner: result.owner },
       { status: 201 }
     );
-    return attachSessionCookie(res, sessionUser);
   } catch (err) {
     if (err instanceof DomainError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

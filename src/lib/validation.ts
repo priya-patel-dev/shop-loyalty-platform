@@ -26,6 +26,7 @@ export const customerVerifyOtpSchema = z.object({
 export const staffLoginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   password: z.string().trim().min(6, 'Password must be at least 6 characters.'),
+  portal: z.enum(['partner', 'admin']).optional(),
   expectedRole: z.enum(['cashier', 'shop_owner', 'platform_admin']).optional(),
 });
 

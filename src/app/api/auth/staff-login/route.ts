@@ -33,7 +33,24 @@ export async function POST(req: NextRequest) {
         success: false,
         details: `Failed login attempt for ${parsed.data.email}`,
       });
-      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
+      return NextResponse.json({ error: 'Invalid username/email or password.' }, { status: 401 });
+    }
+
+    // Strict separation: Admin accounts can ONLY sign in via the private /admin/login portal
+    const portal = parsed.data.portal ?? (parsed.data.expectedRole === 'platform_admin' ? 'admin' : 'partner');
+    if (portal === 'admin' && staff.role !== 'platform_admin') {
+      await store.recordLog({
+        shopId: staff.shopId,
+        actorName: staff.name,
+        actorRole: staff.role,
+        action: 'admin_login_blocked',
+        success: false,
+        details: `Blocked non-admin account ${staff.email} on /admin/login`,
+      });
+      return NextResponse.json({ error: 'Invalid admin credentials.' }, { status: 401 });
+    }
+    if (portal !== 'admin' && staff.role === 'platform_admin') {
+      return NextResponse.json({ error: 'Invalid username/email or password.' }, { status: 401 });
     }
 
     if (parsed.data.expectedRole && staff.role !== parsed.data.expectedRole) {

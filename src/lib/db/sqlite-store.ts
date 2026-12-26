@@ -318,37 +318,65 @@ export class SqliteLoyaltyStore implements LoyaltyStore {
       }
     }
 
-    // Seed sample 3D cafe menu items for Chai Corner if none exist yet
-    const menuCount = Number(
-      (this.db.prepare('SELECT COUNT(*) AS c FROM menu_items').get() as Row).c
+    // Seed dummy 3D menus for all seeded cafes that don't have menu items yet
+    const sampleMenusByShop: Array<{ shopId: string; raw: string }> = [
+      {
+        shopId: 'shop-chai',
+        raw: 'Signature Masala Chai 45, Punjabi Samosa Duo 65, Classic Cold Coffee 155, Butter Croissant 140, Paneer Tikka Sandwich 175, Sizzling Chocolate Brownie 185',
+      },
+      {
+        shopId: 'shop-sweet',
+        raw: 'Baked Cheesecake Slice 215, Belgian Waffle 185, Chocolate Brownie 175, Gulab Jamun Sundae 145, Oreo Thick Shake 195, Hot Chocolate 180',
+      },
+      {
+        shopId: 'shop-fresh',
+        raw: 'Fresh Harvest Salad Bowl 210, Avocado Toast 210, Strawberry Smoothie 185, Peach Iced Tea 130, Margherita Pizza 285, Mint Mojito Cooler 145',
+      },
+      {
+        shopId: 'shop-book',
+        raw: 'Artisan Cappuccino 150, Matcha Latte 190, Butter Croissant 140, Garlic Bread 155, Blueberry Muffin 125, Hazelnut Latte 170',
+      },
+      {
+        shopId: 'shop-style',
+        raw: 'Iced Lemon Tea 130, Classic Cold Coffee 165, Mint Lime Cooler 145, Hot Espresso 130, Cookie Duo 125',
+      },
+    ];
+
+    const insMenu = this.db.prepare(
+      `INSERT INTO menu_items (
+        id, shop_id, name, category, description, price_rupees, image_url, dietary, badge, available, sort_order, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
     );
-    if (menuCount === 0) {
-      const hasChai = this.db.prepare("SELECT id FROM shops WHERE id = 'shop-chai'").get();
-      if (hasChai) {
-        const ts = nowIso();
-        const seedDrafts = parseQuickMenuInput(
-          'Signature Masala Chai 45, Punjabi Samosa Duo 65, Classic Cold Coffee 155, Butter Croissant 140, Paneer Tikka Sandwich 175, Sizzling Chocolate Brownie 185'
+    const ts = nowIso();
+    for (const plan of sampleMenusByShop) {
+      const shopExists = this.db
+        .prepare('SELECT id FROM shops WHERE id = ?')
+        .get(plan.shopId);
+      if (!shopExists) continue;
+      const existingCount = Number(
+        (
+          this.db
+            .prepare('SELECT COUNT(*) AS c FROM menu_items WHERE shop_id = ?')
+            .get(plan.shopId) as Row
+        ).c
+      );
+      if (existingCount > 0) continue;
+      const seedDrafts = parseQuickMenuInput(plan.raw);
+      seedDrafts.forEach((d, idx) => {
+        insMenu.run(
+          uuid(),
+          plan.shopId,
+          d.name,
+          d.category,
+          d.description,
+          d.priceRupees,
+          d.imageUrl,
+          d.dietary,
+          d.badge,
+          idx + 1,
+          ts
         );
-        const insMenu = this.db.prepare(
-          `INSERT INTO menu_items (
-            id, shop_id, name, category, description, price_rupees, image_url, dietary, badge, available, sort_order, created_at
-          ) VALUES (?, 'shop-chai', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
-        );
-        seedDrafts.forEach((d, idx) => {
-          insMenu.run(
-            uuid(),
-            d.name,
-            d.category,
-            d.description,
-            d.priceRupees,
-            d.imageUrl,
-            d.dietary,
-            d.badge,
-            idx + 1,
-            ts
-          );
-        });
-      }
+      });
     }
   }
 
