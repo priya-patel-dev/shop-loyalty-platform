@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowRight,
   Camera,
   Coffee,
   QrCode,
@@ -13,10 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { QrCameraScanner } from '@/components/QrCameraScanner';
-import type { SessionUser, Shop } from '@/lib/types';
+import type { Shop } from '@/lib/types';
 
 interface WelcomePortalProps {
-  user: SessionUser | null;
   shops: Shop[];
 }
 
@@ -38,7 +36,7 @@ function extractMenuPath(raw: string, shops: Shop[]): string | null {
   return null;
 }
 
-export function WelcomePortal({ user, shops }: WelcomePortalProps) {
+export function WelcomePortal({ shops }: WelcomePortalProps) {
   const [scanOpen, setScanOpen] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
@@ -54,15 +52,6 @@ export function WelcomePortal({ user, shops }: WelcomePortalProps) {
       'That QR code does not look like a cafe menu QR. Try scanning the table menu QR or pick a cafe below.'
     );
   }
-
-  const returnHref =
-    user?.role === 'customer'
-      ? '/customer'
-      : user?.role === 'cashier'
-        ? '/staff'
-        : user?.role === 'shop_owner'
-          ? '/owner'
-          : null;
 
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-x-hidden bg-gradient-to-br from-[#fff9f0] via-[#fdf3e7] to-[#eef7f2] px-4 py-8 sm:py-12">
@@ -128,31 +117,15 @@ export function WelcomePortal({ user, shops }: WelcomePortalProps) {
           </p>
         </button>
 
-        {/* Simple Log In / Sign Up Card (No Role Labels!) */}
+        {/* Simple Sign In Card (Always neutral — no account reference) */}
         <section className="space-y-3 rounded-[26px] border border-amber-200/70 bg-white/95 p-5 shadow-lg shadow-amber-900/5 backdrop-blur">
-          {user && returnHref ? (
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
-              <div className="min-w-0">
-                <div className="text-[11px] font-semibold text-emerald-700">Signed in as</div>
-                <div className="truncate text-sm font-bold text-emerald-950">{user.name}</div>
-              </div>
-              <Link
-                href={returnHref}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
-              >
-                Open
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <Link
-              href="/login"
-              className="flex w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
-            >
-              <UserRound className="h-4 w-4" />
-              Log In / Sign Up
-            </Link>
-          )}
+          <Link
+            href="/login"
+            className="flex w-full cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-2xl bg-emerald-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+          >
+            <UserRound className="h-4 w-4" />
+            Sign In
+          </Link>
 
           {/* Direct Demo Cafe Menus (no camera required) */}
           {shops.length > 0 && (
