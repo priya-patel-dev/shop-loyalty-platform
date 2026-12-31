@@ -496,6 +496,7 @@ export function parseQuickMenuInput(rawInput: string): ParsedMenuDraft[] {
 
   for (const token of tokens) {
     // Extract optional trailing or embedded price like "Masala Chai ₹45", "Cold Coffee - 150", "Samosa (50)"
+    if (token.length > 120) continue;
     let cleanName = token;
     let parsedPrice: number | null = null;
 

@@ -13,9 +13,13 @@ export async function GET(req: NextRequest) {
 
   const user = await getServerSession(preferredRole);
   const store = getStore();
+  const exposeDiagnostics =
+    user?.role === 'platform_admin' || process.env.NODE_ENV !== 'production';
+
   return NextResponse.json({
     user,
-    driver: store.driver,
-    devOtpMode: isDevOtpMode(),
+    ...(exposeDiagnostics
+      ? { driver: store.driver, devOtpMode: isDevOtpMode() }
+      : {}),
   });
 }

@@ -27,6 +27,7 @@ import {
   matchFoodAesthetic,
   parseQuickMenuInput,
 } from '@/lib/menu-catalog';
+import { escapeHtml, isSafeHttpUrl } from '@/lib/security/sanitize';
 import type { MenuDietary, MenuItem, MenuTheme, Shop } from '@/lib/types';
 
 interface OwnerMenuCreatorProps {
@@ -337,12 +338,15 @@ export function OwnerMenuCreator({
         onNotify('error', 'Allow pop-ups to print the table QR card.');
         return;
       }
-      const title = shop?.name || 'Our Cafe';
+      const safeTitle = escapeHtml(shop?.name || 'Our Cafe');
+      const safeUrl = isSafeHttpUrl(publicMenuUrl) ? escapeHtml(publicMenuUrl) : '';
+      const safeQrDataUrl = dataUrl.startsWith('data:image/png;base64,') ? dataUrl : '';
+      win.opener = null;
       win.document.write(`
         <!doctype html>
         <html>
           <head>
-            <title>${title} — Table Menu QR</title>
+            <title>${safeTitle} — Table Menu QR</title>
             <style>
               body { font-family: system-ui, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #faf5ee; }
               .card { background: #1d120c; color: #fdf6ec; padding: 36px 32px; border-radius: 24px; text-align: center; width: 320px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
@@ -357,10 +361,10 @@ export function OwnerMenuCreator({
           <body onload="window.print()">
             <div class="card">
               <div class="eyebrow">Scan · Browse 3D Menu · Order</div>
-              <h1>${title}</h1>
+              <h1>${safeTitle}</h1>
               <p>No login required — scan to view our menu &amp; place your order from your table.</p>
-              <div class="qr"><img src="${dataUrl}" alt="Cafe Menu QR" /></div>
-              <div class="url">${publicMenuUrl}</div>
+              <div class="qr"><img src="${safeQrDataUrl}" alt="Cafe Menu QR" /></div>
+              <div class="url">${safeUrl}</div>
             </div>
           </body>
         </html>

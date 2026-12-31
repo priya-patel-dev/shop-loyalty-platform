@@ -2,9 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateNumericOtp, hashOtp } from '@/lib/auth/password';
 import { getStore } from '@/lib/db';
 import { isDevOtpMode, sendSmsOtp } from '@/lib/otp/msg91';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { customerSendOtpSchema } from '@/lib/validation';
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifySameOrigin(req);
+  if (csrfErr) return csrfErr;
+
+  const ip = getClientIp(req);
+  const ipLimit = checkRateLimit({
+    key: `cust_send_otp:ip:${ip}`,
+    limit: 15,
+    windowMs: 10 * 60_000,
+  });
+  if (ipLimit) return ipLimit;
+
   try {
     const body = await req.json();
     const parsed = customerSendOtpSchema.safeParse(body);
@@ -16,6 +29,12 @@ export async function POST(req: NextRequest) {
     }
 
     const { mobileNumber } = parsed.data;
+    const mobileLimit = checkRateLimit({
+      key: `cust_send_otp:mobile:${mobileNumber}`,
+      limit: 5,
+      windowMs: 10 * 60_000,
+    });
+    if (mobileLimit) return mobileLimit;
     const store = getStore();
     const existing = await store.getCustomerByMobile(mobileNumber);
 

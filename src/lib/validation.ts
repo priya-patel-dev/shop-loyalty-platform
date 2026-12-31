@@ -136,12 +136,29 @@ export const cancelBillSchema = z.object({
   reason: z.string().trim().max(200).optional(),
 });
 
+const safeHttpUrlSchema = z
+  .string()
+  .trim()
+  .url('Enter a valid image URL.')
+  .max(600)
+  .refine(
+    (val) => {
+      try {
+        const u = new URL(val);
+        return u.protocol === 'https:' || u.protocol === 'http:';
+      } catch {
+        return false;
+      }
+    },
+    'Only http:// or https:// image URLs are allowed.'
+  );
+
 export const createMenuItemSchema = z.object({
   name: z.string().trim().min(2, 'Item name is required.').max(100),
   category: z.string().trim().min(2).max(60).optional(),
   description: z.string().trim().max(240).optional(),
   priceRupees: z.coerce.number().min(1, 'Price must be at least ₹1.').max(100000).optional(),
-  imageUrl: z.string().trim().url('Enter a valid image URL.').max(600).optional(),
+  imageUrl: safeHttpUrlSchema.optional(),
   dietary: z.enum(['veg', 'non_veg', 'egg']).optional(),
   badge: z.string().trim().max(40).nullable().optional(),
 });
@@ -156,7 +173,7 @@ export const updateMenuItemSchema = z.object({
   category: z.string().trim().min(2).max(60).optional(),
   description: z.string().trim().max(240).optional(),
   priceRupees: z.coerce.number().min(1).max(100000).optional(),
-  imageUrl: z.string().trim().url().max(600).optional(),
+  imageUrl: safeHttpUrlSchema.optional(),
   dietary: z.enum(['veg', 'non_veg', 'egg']).optional(),
   badge: z.string().trim().max(40).nullable().optional(),
   available: z.boolean().optional(),

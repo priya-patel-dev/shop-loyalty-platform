@@ -1,7 +1,8 @@
 /**
  * MSG91 SMS OTP Delivery Adapter
  *
- * - Production: Calls MSG91 Flow / OTP API v5 when MSG91_AUTH_KEY and MSG91_TEMPLATE_ID are configured.
+ * - Production: Requires MSG91_AUTH_KEY and MSG91_TEMPLATE_ID.
+ *   Dev OTP exposure is DISABLED in production unless ALLOW_DEV_OTP="true" is explicitly set.
  * - Local / Demo: Logs OTP safely and exposes devOtp so end-to-end testing works without SMS credits.
  */
 
@@ -11,6 +12,9 @@ export interface SendSmsOtpResult {
 }
 
 export function isDevOtpMode(): boolean {
+  if (process.env.NODE_ENV === 'production') {
+    return process.env.ALLOW_DEV_OTP === 'true';
+  }
   if (process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
     return process.env.NEXT_PUBLIC_DEV_OTP_MODE === 'true';
   }
@@ -25,6 +29,7 @@ export async function sendSmsOtp(params: {
   const authKey = process.env.MSG91_AUTH_KEY;
   const templateId = process.env.MSG91_TEMPLATE_ID;
   const senderId = process.env.MSG91_SENDER_ID || 'LOYALP';
+  const allowDev = isDevOtpMode();
 
   if (authKey && templateId) {
     const mobileWithCountry = `91${params.mobileNumber}`;
@@ -49,11 +54,17 @@ export async function sendSmsOtp(params: {
 
     return {
       deliveredVia: 'msg91',
-      devOtp: process.env.NEXT_PUBLIC_DEV_OTP_MODE === 'true' ? params.otp : undefined,
+      devOtp: allowDev ? params.otp : undefined,
     };
   }
 
-  // Local / Sandbox fallback
+  if (process.env.NODE_ENV === 'production' && !allowDev) {
+    throw new Error(
+      'SMS OTP provider is not configured. Configure MSG91_AUTH_KEY and MSG91_TEMPLATE_ID in production.'
+    );
+  }
+
+  // Local / Sandbox fallback (never reached in production unless ALLOW_DEV_OTP=true)
   console.info(
     `[DEV OTP] (${params.contextLabel}) Mobile +91-${params.mobileNumber} => OTP: ${params.otp}`
   );

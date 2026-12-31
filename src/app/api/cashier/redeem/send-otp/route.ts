@@ -3,14 +3,26 @@ import { generateNumericOtp, hashOtp } from '@/lib/auth/password';
 import { requireRole } from '@/lib/auth/session';
 import { DomainError, getStore } from '@/lib/db';
 import { isDevOtpMode, sendSmsOtp } from '@/lib/otp/msg91';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { redeemSendOtpSchema } from '@/lib/validation';
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifySameOrigin(req);
+  if (csrfErr) return csrfErr;
+
   const auth = await requireRole(['cashier']);
   if ('error' in auth) return auth.error;
   if (!auth.user.shopId) {
     return NextResponse.json({ error: 'Account is not assigned to a shop.' }, { status: 403 });
   }
+
+  const limitRes = checkRateLimit({
+    key: `redeem_send_otp:${auth.user.id}:${getClientIp(req)}`,
+    limit: 15,
+    windowMs: 5 * 60_000,
+  });
+  if (limitRes) return limitRes;
 
   const store = getStore();
   try {

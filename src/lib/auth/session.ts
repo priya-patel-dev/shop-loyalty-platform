@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { getStore } from '@/lib/db';
 import type { SessionUser, UserRole } from '@/lib/types';
 
 export const SESSION_COOKIE_BY_ROLE: Record<UserRole, string> = {
@@ -15,13 +16,26 @@ const ALL_SESSION_COOKIES = [
   'loyalty_session', // legacy cookie cleanup
 ];
 
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const DEV_FALLBACK_SECRET =
+  'dev-only-loyalty-session-secret-replace-in-production-9f8e7d6c';
+
+export function getSessionTtlSeconds(role: UserRole): number {
+  if (role === 'platform_admin') return 60 * 60 * 12; // 12 hours
+  if (role === 'shop_owner' || role === 'cashier') return 60 * 60 * 24; // 24 hours
+  return 60 * 60 * 24 * 7; // 7 days for customers
+}
 
 function getSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    'dev-only-loyalty-session-secret-replace-in-production-9f8e7d6c'
-  );
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (secret && secret.length >= 32) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'SESSION_SECRET environment variable must be set to a random string of at least 32 characters in production.'
+    );
+  }
+  return secret || DEV_FALLBACK_SECRET;
 }
 
 interface SessionPayload {
@@ -30,9 +44,10 @@ interface SessionPayload {
 }
 
 export function signSessionToken(user: SessionUser): string {
+  const ttl = getSessionTtlSeconds(user.role);
   const payload: SessionPayload = {
     user,
-    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+    exp: Math.floor(Date.now() / 1000) + ttl,
   };
   const data = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -47,8 +62,17 @@ export function verifySessionToken(token: string | undefined | null): SessionUse
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [data, sig] = parts;
+
+  let secret: string;
+  try {
+    secret = getSecret();
+  } catch (err) {
+    console.error('Session secret misconfiguration:', err);
+    return null;
+  }
+
   const expectedSig = crypto
-    .createHmac('sha256', getSecret())
+    .createHmac('sha256', secret)
     .update(data)
     .digest('base64url');
 
@@ -79,7 +103,7 @@ export async function getServerSession(preferredRole?: UserRole): Promise<Sessio
     return null;
   }
 
-  // Fallback for landing page: check each role cookie in order
+  // Fallback check across role cookies
   for (const role of ['customer', 'cashier', 'shop_owner', 'platform_admin'] as UserRole[]) {
     const token = cookieStore.get(SESSION_COOKIE_BY_ROLE[role])?.value;
     const user = verifySessionToken(token);
@@ -97,7 +121,7 @@ export function attachSessionCookie(res: NextResponse, user: SessionUser): NextR
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: SESSION_TTL_SECONDS,
+    maxAge: getSessionTtlSeconds(user.role),
   });
   return res;
 }
@@ -124,9 +148,30 @@ export async function requireRole(
   for (const role of allowedRoles) {
     const token = cookieStore.get(SESSION_COOKIE_BY_ROLE[role])?.value;
     const user = verifySessionToken(token);
-    if (user && user.role === role) {
-      return { user };
+    if (!user || user.role !== role) continue;
+
+    // Immediately enforce staff deactivation even if cookie TTL has not expired
+    if (role !== 'customer') {
+      const store = getStore();
+      const staff = await store.getStaffById(user.id);
+      if (!staff || !staff.active || staff.role !== role) {
+        return {
+          error: NextResponse.json(
+            { error: 'Session is no longer active. Please sign in again.' },
+            { status: 401 }
+          ),
+        };
+      }
+      return {
+        user: {
+          ...user,
+          shopId: staff.shopId,
+          shopName: staff.shopName ?? user.shopName,
+        },
+      };
     }
+
+    return { user };
   }
 
   return {

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyPassword } from '@/lib/auth/password';
 import { attachSessionCookie } from '@/lib/auth/session';
 import { getStore } from '@/lib/db';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { staffLoginSchema } from '@/lib/validation';
 
 const ROLE_PORTAL_NAME: Record<string, string> = {
@@ -11,6 +13,17 @@ const ROLE_PORTAL_NAME: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifySameOrigin(req);
+  if (csrfErr) return csrfErr;
+
+  const ip = getClientIp(req);
+  const ipLimit = checkRateLimit({
+    key: `staff_login:ip:${ip}`,
+    limit: 20,
+    windowMs: 5 * 60_000,
+  });
+  if (ipLimit) return ipLimit;
+
   try {
     const body = await req.json();
     const parsed = staffLoginSchema.safeParse(body);
@@ -20,6 +33,13 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const emailLimit = checkRateLimit({
+      key: `staff_login:email:${parsed.data.email}`,
+      limit: 10,
+      windowMs: 5 * 60_000,
+    });
+    if (emailLimit) return emailLimit;
 
     const store = getStore();
     const staff = await store.getStaffByEmail(parsed.data.email);

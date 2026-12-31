@@ -2,9 +2,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { generateQrCodeId, hashOtp } from '@/lib/auth/password';
 import { attachSessionCookie } from '@/lib/auth/session';
 import { DomainError, getStore } from '@/lib/db';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { customerVerifyOtpSchema } from '@/lib/validation';
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifySameOrigin(req);
+  if (csrfErr) return csrfErr;
+
+  const ip = getClientIp(req);
+  const ipLimit = checkRateLimit({
+    key: `cust_verify_otp:ip:${ip}`,
+    limit: 20,
+    windowMs: 10 * 60_000,
+  });
+  if (ipLimit) return ipLimit;
+
   try {
     const body = await req.json();
     const parsed = customerVerifyOtpSchema.safeParse(body);

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { DomainError, getStore } from '@/lib/db';
+import { verifySameOrigin } from '@/lib/security/csrf';
+import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { createMenuOrderSchema } from '@/lib/validation';
 import type { MenuOrderItem } from '@/lib/types';
 
@@ -51,7 +53,18 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ shopId: string }> }
 ) {
+  const csrfErr = verifySameOrigin(req);
+  if (csrfErr) return csrfErr;
+
   const { shopId } = await context.params;
+  const ip = getClientIp(req);
+  const orderLimit = checkRateLimit({
+    key: `place_order:${shopId}:${ip}`,
+    limit: 10,
+    windowMs: 5 * 60_000,
+  });
+  if (orderLimit) return orderLimit;
+
   const store = getStore();
 
   try {
@@ -72,11 +85,24 @@ export async function POST(
     const availableMenu = await store.listMenuItems(shopId, true);
     const byId = new Map(availableMenu.map((m) => [m.id, m]));
 
+    // Aggregate duplicate menuItemId lines so clients cannot multiply quantity limits
+    const aggregated = new Map<string, number>();
+    for (const line of parsed.data.items) {
+      const nextQty = (aggregated.get(line.menuItemId) || 0) + line.quantity;
+      if (nextQty > 50) {
+        return NextResponse.json(
+          { error: 'Maximum 50 units per item allowed in a single order.' },
+          { status: 400 }
+        );
+      }
+      aggregated.set(line.menuItemId, nextQty);
+    }
+
     const resolvedItems: MenuOrderItem[] = [];
     let totalRupees = 0;
 
-    for (const line of parsed.data.items) {
-      const item = byId.get(line.menuItemId);
+    for (const [menuItemId, quantity] of aggregated.entries()) {
+      const item = byId.get(menuItemId);
       if (!item) {
         return NextResponse.json(
           { error: 'One or more selected items are no longer available. Please refresh the menu.' },
@@ -87,10 +113,17 @@ export async function POST(
         menuItemId: item.id,
         name: item.name,
         priceRupees: item.priceRupees,
-        quantity: line.quantity,
+        quantity,
         imageUrl: item.imageUrl,
       });
-      totalRupees += item.priceRupees * line.quantity;
+      totalRupees += item.priceRupees * quantity;
+    }
+
+    if (totalRupees > 100000) {
+      return NextResponse.json(
+        { error: 'Order total exceeds maximum allowed amount. Please order at the counter.' },
+        { status: 400 }
+      );
     }
 
     const order = await store.createMenuOrder({

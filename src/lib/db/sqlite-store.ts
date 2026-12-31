@@ -384,6 +384,23 @@ export class SqliteLoyaltyStore implements LoyaltyStore {
     const countRow = this.db.prepare('SELECT COUNT(*) AS c FROM shops').get() as Row;
     if (Number(countRow.c) > 0) return;
 
+    const isProd = process.env.NODE_ENV === 'production';
+    const allowDemoSeed = !isProd || process.env.ALLOW_DEMO_SEED === 'true';
+    const bootstrapAdminPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
+
+    if (!allowDemoSeed) {
+      if (bootstrapAdminPassword && bootstrapAdminPassword.length >= 10) {
+        const ts = nowIso();
+        const adminEmail = (process.env.ADMIN_BOOTSTRAP_EMAIL || 'admin@loyalty.local').trim().toLowerCase();
+        this.db
+          .prepare(
+            'INSERT OR IGNORE INTO staff (id, shop_id, name, email, password_hash, role, active, created_at) VALUES (?, NULL, ?, ?, ?, ?, 1, ?)'
+          )
+          .run('staff-admin', 'Platform Admin', adminEmail, hashPassword(bootstrapAdminPassword), 'platform_admin', ts);
+      }
+      return;
+    }
+
     const ts = nowIso();
     const demoPassHash = hashPassword('password123');
 
@@ -1574,7 +1591,10 @@ export class SqliteLoyaltyStore implements LoyaltyStore {
     shopId?: string | null;
     rewardId?: string | null;
   }): Promise<OtpRecord> {
-    return this.withTransaction(() => {
+    const outcome = this.withTransaction<
+      | { ok: true; record: OtpRecord }
+      | { ok: false; code: string; message: string; status: number }
+    >(() => {
       const row = (
         input.shopId
           ? this.db
@@ -1594,27 +1614,58 @@ export class SqliteLoyaltyStore implements LoyaltyStore {
       ) as Row | undefined;
 
       if (!row) {
-        throw new DomainError('OTP_NOT_FOUND', 'No active OTP found. Please request a new OTP.', 400);
+        return {
+          ok: false,
+          code: 'OTP_NOT_FOUND',
+          message: 'No active OTP found. Please request a new OTP.',
+          status: 400,
+        };
       }
       const otp = this.mapOtp(row);
       if (otp.expiresAt < nowIso()) {
-        throw new DomainError('OTP_EXPIRED', 'This OTP has expired. Please request a new OTP.', 400);
+        return {
+          ok: false,
+          code: 'OTP_EXPIRED',
+          message: 'This OTP has expired. Please request a new OTP.',
+          status: 400,
+        };
       }
       if (otp.attempts >= 5) {
-        throw new DomainError('OTP_LOCKED', 'Too many wrong OTP attempts. Request a new OTP.', 429);
+        return {
+          ok: false,
+          code: 'OTP_LOCKED',
+          message: 'Too many wrong OTP attempts. Request a new OTP.',
+          status: 429,
+        };
       }
       if (input.rewardId && otp.rewardId && otp.rewardId !== input.rewardId) {
-        throw new DomainError('OTP_REWARD_MISMATCH', 'This OTP was issued for a different reward.', 400);
+        return {
+          ok: false,
+          code: 'OTP_REWARD_MISMATCH',
+          message: 'This OTP was issued for a different reward.',
+          status: 400,
+        };
       }
       if (otp.codeHash !== input.codeHash) {
+        // Return instead of throwing so the transaction COMMITS the incremented attempts counter
         this.db.prepare('UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?').run(otp.id);
-        throw new DomainError('OTP_INVALID', 'Wrong OTP. Please check with the customer and try again.', 400);
+        return {
+          ok: false,
+          code: 'OTP_INVALID',
+          message: 'Wrong OTP. Please check with the customer and try again.',
+          status: 400,
+        };
       }
 
       const consumedAt = nowIso();
       this.db.prepare('UPDATE otp_codes SET consumed_at = ? WHERE id = ?').run(consumedAt, otp.id);
-      return { ...otp, consumedAt };
+      return { ok: true, record: { ...otp, consumedAt } };
     });
+
+    if (!outcome.ok) {
+      throw new DomainError(outcome.code, outcome.message, outcome.status);
+    }
+    return outcome.record;
   }
 
   async listActiveCustomerOtps(customerId: string) {

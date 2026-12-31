@@ -634,12 +634,24 @@ export class SupabaseLoyaltyStore implements LoyaltyStore {
 
   async findCustomerByQrOrMobile(query: string): Promise<Customer | null> {
     const cleaned = query.trim();
-    const { data } = await this.client
-      .from('customers')
-      .select('*')
-      .or(`qr_code_id.ilike.${cleaned},mobile_number.eq.${cleaned}`)
-      .maybeSingle();
-    return data ? this.mapCustomer(data as Row) : null;
+    // Strictly validate input to prevent PostgREST filter injection
+    if (/^[0-9]{10}$/.test(cleaned)) {
+      const { data } = await this.client
+        .from('customers')
+        .select('*')
+        .eq('mobile_number', cleaned)
+        .maybeSingle();
+      return data ? this.mapCustomer(data as Row) : null;
+    }
+    if (/^LP-[A-Z0-9]{6,12}$/i.test(cleaned)) {
+      const { data } = await this.client
+        .from('customers')
+        .select('*')
+        .eq('qr_code_id', cleaned.toUpperCase())
+        .maybeSingle();
+      return data ? this.mapCustomer(data as Row) : null;
+    }
+    return null;
   }
 
   async createCustomer(input: {
@@ -771,6 +783,9 @@ export class SupabaseLoyaltyStore implements LoyaltyStore {
     if (expectedShopId !== null && existing.shopId !== expectedShopId) {
       throw new DomainError('FORBIDDEN_SHOP', 'You cannot modify staff from another shop.', 403);
     }
+    if (expectedShopId !== null && existing.role !== 'cashier') {
+      throw new DomainError('FORBIDDEN_ROLE', 'Shop owners can only manage cashier accounts.', 403);
+    }
     const updatePayload: Record<string, unknown> = {};
     if (patch.name !== undefined) updatePayload.name = patch.name;
     if (patch.active !== undefined) updatePayload.active = patch.active;
@@ -852,35 +867,37 @@ export class SupabaseLoyaltyStore implements LoyaltyStore {
     shopId?: string | null;
     rewardId?: string | null;
   }): Promise<OtpRecord> {
-    let q = this.client
-      .from('otp_codes')
-      .select('*')
-      .eq('purpose', input.purpose)
-      .eq('mobile_number', input.mobileNumber)
-      .is('consumed_at', null)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    if (input.shopId) q = q.eq('shop_id', input.shopId);
+    const { data, error } = await this.client.rpc('verify_and_consume_otp_rpc', {
+      p_purpose: input.purpose,
+      p_mobile_number: input.mobileNumber,
+      p_code_hash: input.codeHash,
+      p_shop_id: input.shopId ?? null,
+      p_reward_id: input.rewardId ?? null,
+    });
 
-    const { data } = await q.maybeSingle();
-    if (!data) throw new DomainError('OTP_NOT_FOUND', 'No active OTP found. Request a new one.', 400);
-    const otp = this.mapOtp(data as Row);
-    if (otp.expiresAt < new Date().toISOString()) {
-      throw new DomainError('OTP_EXPIRED', 'OTP has expired. Request a new one.', 400);
+    if (error) {
+      throw new DomainError('OTP_VERIFY_FAILED', 'OTP verification failed.', 400);
     }
-    if (otp.attempts >= 5) {
-      throw new DomainError('OTP_LOCKED', 'Too many wrong OTP attempts.', 429);
-    }
-    if (otp.codeHash !== input.codeHash) {
-      await this.client
-        .from('otp_codes')
-        .update({ attempts: otp.attempts + 1 })
-        .eq('id', otp.id);
+
+    const res = data as { ok: boolean; code?: string; record?: Row } | null;
+    if (!res || !res.ok || !res.record) {
+      const code = res?.code || 'OTP_INVALID';
+      if (code === 'OTP_NOT_FOUND') {
+        throw new DomainError('OTP_NOT_FOUND', 'No active OTP found. Request a new one.', 400);
+      }
+      if (code === 'OTP_EXPIRED') {
+        throw new DomainError('OTP_EXPIRED', 'OTP has expired. Request a new one.', 400);
+      }
+      if (code === 'OTP_LOCKED') {
+        throw new DomainError('OTP_LOCKED', 'Too many wrong OTP attempts. Request a new OTP.', 429);
+      }
+      if (code === 'OTP_REWARD_MISMATCH') {
+        throw new DomainError('OTP_REWARD_MISMATCH', 'This OTP was issued for a different reward.', 400);
+      }
       throw new DomainError('OTP_INVALID', 'Wrong OTP. Please try again.', 400);
     }
-    const consumedAt = new Date().toISOString();
-    await this.client.from('otp_codes').update({ consumed_at: consumedAt }).eq('id', otp.id);
-    return { ...otp, consumedAt };
+
+    return this.mapOtp(res.record);
   }
 
   async listActiveCustomerOtps(customerId: string) {
